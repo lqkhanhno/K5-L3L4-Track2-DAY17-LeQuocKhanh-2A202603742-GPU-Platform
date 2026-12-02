@@ -1,0 +1,11 @@
+{
+  "source": "bench_workers2.json",
+  "gpu": "NVIDIA GeForce MX230",
+  "valid": true,
+  "X_gpu_img_s": 243.78528830194887,
+  "batch": 16,
+  "p50_ms": 29.527499980758876,
+  "p95_ms": 156.43177002784796,
+  "T_cold_s": 0.20829809998394921,
+  "time": 1796120356.7081485
+}

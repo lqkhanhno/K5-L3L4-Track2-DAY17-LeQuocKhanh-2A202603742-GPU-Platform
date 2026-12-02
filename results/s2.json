@@ -1,0 +1,130 @@
+{
+  "time": 1796122442.752462,
+  "matrix": {
+    "n": 8,
+    "seconds": {
+      "w1/sequential": 2.699630999995861,
+      "w1/threads": 3.575035999994725,
+      "w1/processes": 2.1992870999965817,
+      "w1/async": 3.131491100008134,
+      "w2/sequential": 2.534545900009107,
+      "w2/threads": 0.47570379998069257,
+      "w2/processes": 1.172687100013718,
+      "w2/async": 2.2220961999846622,
+      "w3/sequential": 7.234231400012504,
+      "w3/threads": 0.838474899996072,
+      "w3/processes": 1.45211409998592,
+      "w3/async": 0.8137804000289179
+    },
+    "time": 1796121049.9064372,
+    "fingerprint": {
+      "python": "3.12.16",
+      "os": "Windows 11",
+      "machine": "AMD64",
+      "cpu_count": 8,
+      "node_hash": "ff22d9e56daa",
+      "time": 1796121050.1768663,
+      "nvidia_smi": {
+        "name": "NVIDIA GeForce MX230",
+        "driver": "556.12",
+        "memory": "2048 MiB",
+        "uuid_hash": "20682604b530"
+      },
+      "torch": "2.7.1+cu118",
+      "torch_cuda": "11.8",
+      "torch_hip": null,
+      "cuda_available": true,
+      "gpu": "NVIDIA GeForce MX230",
+      "capability": [
+        6,
+        1
+      ],
+      "cudnn": 90100,
+      "mps_available": false
+    },
+    "predictions_sha": "1d790aa533dec99e",
+    "predictions_mtime": 1796120645.444415
+  },
+  "scale_w1_processes": {
+    "w": "w1",
+    "mode": "processes",
+    "seconds": {
+      "1": 3.92593740002485,
+      "2": 1.9716243000002578,
+      "4": 1.5024751999881119,
+      "8": 2.0454288000473753
+    },
+    "time": 1796121110.2394817,
+    "fingerprint": {
+      "python": "3.12.16",
+      "os": "Windows 11",
+      "machine": "AMD64",
+      "cpu_count": 8,
+      "node_hash": "ff22d9e56daa",
+      "time": 1796121110.3729122,
+      "nvidia_smi": {
+        "name": "NVIDIA GeForce MX230",
+        "driver": "556.12",
+        "memory": "2048 MiB",
+        "uuid_hash": "20682604b530"
+      },
+      "torch": "2.7.1+cu118",
+      "torch_cuda": "11.8",
+      "torch_hip": null,
+      "cuda_available": true,
+      "gpu": "NVIDIA GeForce MX230",
+      "capability": [
+        6,
+        1
+      ],
+      "cudnn": 90100,
+      "mps_available": false
+    }
+  },
+  "shard": {
+    "n": 4,
+    "total": 6000,
+    "processed_once": 6000,
+    "duplicates": 0,
+    "missing": 0,
+    "per_worker": {
+      "0": 1525,
+      "1": 1447,
+      "2": 1481,
+      "3": 1547
+    },
+    "per_worker_s": {
+      "0": 1.6299322999548167,
+      "1": 1.5954348999657668,
+      "2": 1.8842579000047408,
+      "3": 1.8656935000326484
+    },
+    "wall_s": 3.338565500045661,
+    "imbalance": 1.0313333333333334,
+    "time": 1796121465.0421703
+  },
+  "autoscale_cpu_sim": {
+    "seed": 1442,
+    "cold_s": 0.20829809998394921,
+    "p95_wait_s": 224,
+    "slo_violation_rate": 0.9715447154471545,
+    "worker_seconds": 309.0,
+    "late_task_seconds": 279759.0,
+    "cost": 56260.8,
+    "scale_changes": 0,
+    "served": 2460,
+    "time": 1796121467.172285
+  },
+  "autoscale_queue_sim": {
+    "seed": 1442,
+    "cold_s": 0.20829809998394921,
+    "p95_wait_s": 3,
+    "slo_violation_rate": 0.0983739837398374,
+    "worker_seconds": 550.0,
+    "late_task_seconds": 346.0,
+    "cost": 619.2,
+    "scale_changes": 10,
+    "served": 2460,
+    "time": 1796121470.425269
+  }
+}

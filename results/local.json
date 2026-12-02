@@ -1,0 +1,19 @@
+{
+  "python": "3.12.16",
+  "os": "Windows 11",
+  "machine": "AMD64",
+  "cpu_count": 8,
+  "node_hash": "ff22d9e56daa",
+  "time": 1796115720.5944264,
+  "nvidia_smi": {
+    "name": "NVIDIA GeForce MX230",
+    "driver": "556.12",
+    "memory": "2048 MiB",
+    "uuid_hash": "20682604b530"
+  },
+  "torch": null,
+  "spawn_ok": true,
+  "io_ok": true,
+  "py_ok": true,
+  "suggested_n_workers": 8
+}

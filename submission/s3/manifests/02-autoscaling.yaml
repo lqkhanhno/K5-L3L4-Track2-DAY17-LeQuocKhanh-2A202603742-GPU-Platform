@@ -1,0 +1,51 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: parcel-inference
+  namespace: logix-vision
+spec:
+  scaleTargetRef:
+    name: parcel-inference
+  pollingInterval: 5
+  minReplicaCount: 2
+  maxReplicaCount: 3
+  fallback:
+    failureThreshold: 3
+    replicas: 3
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+        scaleDown:
+          stabilizationWindowSeconds: 120
+  triggers:
+  - type: prometheus
+    metricType: AverageValue
+    metadata:
+      serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
+      query: sum(parcel_queue_depth{namespace="logix-vision"})
+      threshold: '8'
+      ignoreNullValues: 'false'
+  - type: prometheus
+    metricType: AverageValue
+    metadata:
+      serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
+      query: sum(rate(parcel_requests_accepted_total{namespace="logix-vision"}[1m]))
+      threshold: '272'
+      ignoreNullValues: 'false'
+  - type: cron
+    metadata:
+      timezone: Asia/Ho_Chi_Minh
+      start: 55 17 * * *
+      end: 0 20 * * *
+      desiredReplicas: '3'
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: inference-gpu-quota
+  namespace: logix-vision
+spec:
+  hard:
+    requests.nvidia.com/gpu: '4'

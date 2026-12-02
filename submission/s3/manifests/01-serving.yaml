@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logix-vision
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-inference
+  namespace: logix-vision
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: parcel-inference
+  template:
+    metadata:
+      labels:
+        app: parcel-inference
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+        accelerator: nvidia-l4
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: logix-vision
+          effect: NoSchedule
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: parcel-inference
+      containers:
+        - name: inference
+          # Replace with the actual, digest-pinned serving image before deployment.
+          image: registry.example.invalid/logix/parcel-inference:lab17
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MODEL_PATH
+              value: /models/parcel-resnet18.pt
+            - name: MAX_BATCH_WAIT_MS
+              value: '15'
+          resources:
+            requests:
+              cpu: '2'
+              memory: 2Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 4Gi
+              nvidia.com/gpu: 1
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parcel-inference
+  namespace: logix-vision
+spec:
+  selector:
+    app: parcel-inference
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

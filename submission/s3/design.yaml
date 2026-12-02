@@ -1,0 +1,70 @@
+app:
+  name: LogiX-VN · Phân loại ảnh kiện hàng
+  one_line: Nhân viên kho dùng nhãn từ ảnh camera để gợi ý luồng phân loại kiện tại 100 trạm.
+load:
+  peak_rps: 600
+  peak_to_avg: 4.0
+  slo_p95_ms: 250
+  assumption_why: 100 trạm gửi tối đa 6 ảnh mỗi giây khi giao ca. Giả định trung bình 150 ảnh mỗi giây và hai giờ cao điểm
+    mỗi ngày.
+tiers:
+- name: image-ingest
+  kind: Deployment
+  bound: cpu
+  load_share: 1.0
+  per_replica_rps: 220
+  target_util: 0.65
+  replicas_peak: 5
+  replicas_min: 2
+  latency_s: 0.012
+  in_flight: 7.2
+  cold_start_s: 2
+  cold_start_arrivals_at_peak: 1200
+  scale_signal: cpu
+  gpu:
+    type: none
+    per_replica: 0
+    sharing: none
+- name: parcel-inference
+  kind: Deployment
+  bound: gpu
+  load_share: 1.0
+  per_replica_rps: 418.59
+  target_util: 0.65
+  replicas_peak: 3
+  replicas_min: 2
+  latency_s: 0.07
+  in_flight: 42
+  cold_start_s: 15
+  cold_start_arrivals_at_peak: 9000
+  scale_signal: queue_depth
+  gpu:
+    type: NVIDIA L4
+    per_replica: 1
+    sharing: dedicated
+evidence:
+  from_s1:
+    X_gpu_img_s: 523.234749192123
+    T_cold_s: 0.366255100001581
+  from_s2:
+    queue_policy_p95_wait_s: 3
+    cpu_policy_p95_wait_s: 224
+cost:
+  gpu_hour_usd: 0.8
+  gpu_hours_per_day_min: 48
+  gpu_hours_per_day_peak: 72
+  gpu_hours_per_day_scheduled: 50
+  usd_per_1k_requests: 0.00308642
+failure_modes:
+- what: Camera gửi ảnh tối hoặc JPEG hỏng
+  detect: Tỷ lệ lỗi decode và ảnh tối tăng theo trạm
+  respond: Loại ảnh lỗi, cảnh báo nhân viên và phân loại thủ công
+- what: Camera phát lại ảnh cũ sau mất mạng
+  detect: Tăng tỷ lệ frame trùng và tuổi ảnh chờ
+  respond: Loại frame trùng hoặc quá hạn, giới hạn tốc độ theo trạm
+- what: Sai trọng số hoặc lỗi khởi động trên GPU
+  detect: Checksum sai, probe thất bại hoặc số pod Ready giảm
+  respond: Giữ pod cũ, dừng rollout và rollback digest
+- what: Lưu lượng ảnh vượt công suất Ready
+  detect: Tăng tuổi yêu cầu, p95 và tỷ lệ HTTP 429
+  respond: Scale trong quota, giảm nhịp camera và chuyển luồng thủ công

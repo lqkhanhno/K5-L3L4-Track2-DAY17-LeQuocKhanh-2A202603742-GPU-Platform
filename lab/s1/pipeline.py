@@ -27,7 +27,7 @@ from lab.common import DATA
 IMAGE_SIZE = 64          # the camera crop size used at the sorting station
 BATCH_SIZE = 16
 INFER_BATCH = 16
-NUM_WORKERS = 2
+NUM_WORKERS = 0
 MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
 
@@ -72,10 +72,11 @@ def train_one_epoch(model, opt, loader, device) -> list[float]:
         opt.zero_grad()
         loss.backward()
         opt.step()
-        losses.append(loss.item())
+        losses.append(loss.detach())
         if step % 100 == 0:
-            print(f"  step {step:4d}  loss {np.mean(losses[-100:]):.3f}")
-    return losses
+            recent_mean = torch.stack(losses[-100:]).mean().item()
+            print(f"  step {step:4d}  loss {recent_mean:.3f}")
+    return torch.stack(losses).cpu().tolist() if losses else []
 
 
 def prepare_for_inference(model, device):

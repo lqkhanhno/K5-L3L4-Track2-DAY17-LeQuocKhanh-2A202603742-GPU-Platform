@@ -25,6 +25,13 @@ Chia dữ liệu theo toàn bộ mã kiện giúp 6.000 kiện được xử lý
 
 Thiết kế LogiX-VN tách tầng nhận ảnh trên CPU và tầng phân loại trên GPU. Khi số ảnh mỗi giây thay đổi, công thức `ceil(λ × share / (X × ρ))` cho biết lúc nào cần thêm replica. `X` trên cụm L4, độ trễ dịch vụ và giá GPU đều là giả định cần kiểm chứng trước khi triển khai. Bản thiết kế trình bày cách xử lý camera lỗi, hàng đợi quá tải và model không sẵn sàng. [Thiết kế](../../submission/s3/DESIGN.md) · [Thông số](../../submission/s3/design.yaml) · [Serving](../../submission/s3/manifests/01-serving.yaml) · [Autoscaling](../../submission/s3/manifests/02-autoscaling.yaml)
 
+## Cách dùng Codex
+
+1. **Chuẩn bị môi trường.** Cài thư viện, chuẩn bị dữ liệu CIFAR-10 và kiểm tra Python, CUDA và GPU.
+2. **Làm S1.** Đọc log benchmark, giải thích chỉ số `agreement`, chỉnh pipeline và chạy thêm các lượt đo trên GPU của laptop.
+3. **Làm S2.** Giải thích cách điền dự đoán, sửa lỗi `spawn` và `lambda`, triển khai async, shard và policy queue. Hỗ trợ xử lý lỗi PowerShell, chạy lại mô phỏng autoscale và xuất kết quả.
+4. **Làm S3 và báo cáo.** Dùng kết quả S1/S2 để tính số replica và chi phí, soạn manifest mẫu, viết và chỉnh các bản phân tích, thiết kế và báo cáo cá nhân.
+
 ## Nguồn và phạm vi xác minh
 
 - Bài dùng CIFAR-10 của Alex Krizhevsky. Bản lưu trữ của MIT Open Learning khớp checksum nguồn trước khi chạy `s1 data`. [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) · [Bản sao dữ liệu](https://huggingface.co/datasets/MIT-OL-AI-D/cifar-10-python)

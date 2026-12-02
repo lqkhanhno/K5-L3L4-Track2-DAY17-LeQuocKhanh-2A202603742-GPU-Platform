@@ -2,7 +2,7 @@
 
 ## Dự đoán và kết quả matrix
 
-Dự đoán cho 8 worker được lưu tại commit `57aae0e`. Mỗi cặp trong bảng ghi **dự đoán → kết quả** theo đơn vị lần so với sequential, tính bằng `T_sequential / T_mode`. Matrix có đủ 12 ô, gồm ba mốc sequential. [Dự đoán gốc](predictions.yaml) · [Matrix](../../results/s2/matrix.json)
+Mình chọn 8 worker và lưu dự đoán ở commit `57aae0e` trước khi đo. Mỗi ô trong bảng ghi **dự đoán → kết quả**, tính bằng thời gian chạy tuần tự chia cho thời gian của chế độ đang xét. Matrix đủ 12 ô, tính cả ba lượt tuần tự. [Dự đoán gốc](predictions.yaml) · [Matrix](../../results/s2/matrix.json)
 
 | Workload | Threads | Processes | Async |
 |---|---:|---:|---:|
@@ -10,9 +10,11 @@ Dự đoán cho 8 worker được lưu tại commit `57aae0e`. Mỗi cặp trong
 | W2 · SHA-256 | 1,20 → 5,33 | 1,20 → 2,16 | 1,00 → 1,14 |
 | W3 · gọi HTTP cục bộ | 1,50 → 8,63 | 1,00 → 4,98 | 1,50 → 8,89 |
 
-W1 chạy Python thuần nên các thread cạnh tranh GIL. Vòng lặp async gọi phép tính đồng bộ nên các coroutine cũng chờ nhau. Processes tận dụng nhiều lõi nhưng còn trả chi phí `spawn`, import và gửi công việc. Với W2, hàm băm trên khối dữ liệu lớn nhả GIL nên threads song song được mà ít chi phí khởi tạo hơn processes. Mức 1,14× của W2 async là số đo một lượt, và harness vẫn gọi workload đồng bộ trên một event loop. W3 có thể chồng thời gian chờ I/O bằng cả ba chế độ. Trong lần đo này, threads và async đạt mức cao hơn processes. [Workload](../../lab/s2/workloads.py) · [Harness](../../lab/s2/measure.py)
+- **W1:** Dự đoán cho processes khá sát, 1,20× so với 1,23×. Threads và async đều chậm hơn chạy tuần tự. W1 chạy Python thuần nên threads cạnh tranh GIL, còn async gọi phép tính đồng bộ và chặn event loop. Processes dùng được nhiều lõi nhưng có thêm thời gian `spawn`, import và gửi task. [Workload](../../lab/s2/workloads.py) · [Harness](../../lab/s2/measure.py)
+- **W2:** Mình đánh giá thấp threads. Kết quả là 5,33×, cao hơn nhiều so với dự đoán 1,20×. SHA-256 nhả GIL khi băm khối dữ liệu lớn, nên các thread làm việc song song mà không phải khởi tạo process. Async đạt 1,14× trong lần đo này. Hàm băm vẫn chạy đồng bộ trên event loop, nên một lượt đo chưa đủ để kết luận async giúp tăng tốc. [Workload](../../lab/s2/workloads.py) · [Harness](../../lab/s2/measure.py)
+- **W3:** Đây là chỗ mình đoán thấp nhất. Threads và async lần lượt đạt 8,63× và 8,89× vì request này có thể chờ HTTP trong lúc request khác đang chạy. Processes cũng chồng được thời gian chờ và đạt 4,98×, nhưng còn chi phí tạo process. [Workload](../../lab/s2/workloads.py) · [Harness](../../lab/s2/measure.py)
 
-Trên Windows, process con import lại module. Demo đặt đoạn tạo pool dưới `if __name__ == "__main__"` và giữ `square` ở cấp module. Process runner cũng dùng hàm cấp module để pickle được task. Async lấy `Semaphore(n)` để giới hạn số tác vụ đang chạy, và `gather` trả kết quả theo thứ tự đầu vào. [Demo spawn](../../lab/s2/demo_spawn.py) · [Executors](../../lab/s2/executors.py)
+Lỗi mình gặp lúc đầu liên quan đến `spawn` và `lambda`. Trên Windows, process con import lại module. Đặt đoạn mở pool dưới `if __name__ == "__main__":` giúp phần này chỉ chạy ở process chính. Hàm gửi cho worker được đặt ở cấp module để pickle được. Phần async dùng `Semaphore(n)` để giới hạn số tác vụ cùng chạy và `gather` để giữ thứ tự kết quả. [Demo spawn](../../lab/s2/demo_spawn.py) · [Executors](../../lab/s2/executors.py)
 
 ## Scaling và Amdahl
 
@@ -23,7 +25,7 @@ Trên Windows, process con import lại module. Demo đặt đoạn tạo pool d
 | 4 | 1,502 | 2,61× | 65,3% |
 | 8 | 2,045 | 1,92× | 24,0% |
 
-Khớp bình phương tối thiểu `T(n)/T(1) − 1/n = s·(1−1/n)` cho `n=2,4,8` được **`s ≈ 0,283`**. Đây là phần tuần tự hiệu dụng của phép đo, gồm cả chi phí vận hành pool mà mô hình gom vào hệ số. Từ 4 lên 8 process thời gian tăng, trong khi mô hình Amdahl với một `s` cố định cho speed-up tăng đơn điệu. Vì vậy nên dùng `s` để mô tả xấp xỉ và chọn 4 process từ số đo W1 trên laptop này. [Kết quả scaling](../../results/s2/scale_w1_processes.json)
+Khớp `T(n)/T(1) − 1/n = s·(1−1/n)` theo bình phương tối thiểu cho `n=2,4,8` cho kết quả **`s ≈ 0,283`**. Hệ số này gộp phần chạy tuần tự và chi phí vận hành pool vào cùng một con số. Amdahl với `s` cố định dự đoán speed-up tăng khi thêm process. Số đo cho thấy từ 4 lên 8 process, thời gian lại tăng từ 1,502 lên 2,045 s. Vì vậy mình chọn 4 process cho W1 trên laptop này và xem `s` là giá trị xấp xỉ. [Kết quả scaling](../../results/s2/scale_w1_processes.json)
 
 ## Shard và autoscaler
 
@@ -34,4 +36,4 @@ Shard dùng toàn bộ mã kiện và hash BLAKE2b cố định giữa các proc
 | CPU | 224 | 309 | 97,15% | 56.260,8 |
 | Queue | 3 | 550 | 9,84% | 619,2 |
 
-Với workload I/O, CPU vẫn thấp khi hàng đợi dài. Queue policy ước lượng tốc độ tăng hàng đợi, tính số worker để giải phóng backlog, tính worker đang khởi động vào số đã cấp và giữ worker một khoảng khi hàng đợi rỗng. Nó dùng thêm 241 worker-giây và giảm chi phí theo công thức của lab. p95 vẫn là 3 giây, cao hơn SLO chờ 2 giây. Hai policy dùng cùng trace và `T_cold = 0,366 s` của lượt `fused_conv_bn`. [Policy CPU](../../results/s2/autoscale_cpu_sim.json) · [Policy queue](../../results/s2/autoscale_queue_sim.json) · [S2 export](../../results/s2.json)
+Điểm mình rút ra là CPU vẫn thấp dù hàng đợi I/O đang dài. Policy queue nhìn số việc đang chờ và tốc độ hàng đợi tăng để quyết định số worker. Nó tính cả worker đang khởi động và đợi hàng đợi rỗng một lúc mới giảm worker. Cùng trace và `T_cold = 0,366 s` từ S1, policy queue tốn thêm 241 worker-giây nhưng kéo p95 chờ từ 224 s xuống 3 s. Chi phí mô phỏng giảm vì số giây chờ bị phạt giảm mạnh. p95 còn cao hơn SLO chờ 2 s. [Policy CPU](../../results/s2/autoscale_cpu_sim.json) · [Policy queue](../../results/s2/autoscale_queue_sim.json) · [S2 export](../../results/s2.json)

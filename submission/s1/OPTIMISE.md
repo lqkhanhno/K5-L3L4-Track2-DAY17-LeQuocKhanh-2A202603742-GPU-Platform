@@ -2,27 +2,27 @@
 
 ## Baseline và profile
 
-Mỗi lượt train một epoch trên 10.000 ảnh và chạy inference trên 2.000 ảnh. Thiết bị là NVIDIA GeForce MX230. Dữ liệu, seed benchmark, model và hàm loss giữ theo harness của lab. Throughput inference tính theo toàn vòng lặp đã làm nóng. p95 tính theo thời gian chạy model của từng batch sau khi tensor đã được chuyển sang GPU. Cold start của lab gồm nạp state vào model, chuẩn bị model và xử lý batch đầu tiên. [Môi trường](../../results/env.json) · [Baseline](../../results/s1/bench_baseline.json) · [Profile](../../results/s1/profile_baseline_summary.json)
+Máy dùng GPU NVIDIA GeForce MX230. Mỗi lượt train một epoch trên 10.000 ảnh rồi chạy inference trên 2.000 ảnh. Các lượt dùng chung dữ liệu, seed, ResNet-18 và hàm loss của lab. Khi đọc bảng, mình xem throughput để biết cả vòng lặp xử lý được bao nhiêu ảnh mỗi giây sau khi làm nóng. p95 chỉ đo thời gian chạy model trên từng batch sau khi dữ liệu đã lên GPU. Cold start tính từ lúc nạp trọng số vào model đến khi xử lý xong batch đầu. [Môi trường](../../results/env.json) · [Baseline](../../results/s1/bench_baseline.json) · [Profile](../../results/s1/profile_baseline_summary.json)
 
-Profile baseline ghi trung vị **5,68 ms chờ dữ liệu** và **127,29 ms cho truyền dữ liệu và tính toán** mỗi bước. Trong bảng profiler, `aten::convolution_backward` chiếm 59,26% self CUDA time. Điều đó gợi ý ưu tiên khối tính toán và đồng bộ. Hai số đo trung vị chỉ phân biệt chờ dữ liệu với nhóm truyền và tính toán gộp chung.
+Điểm mình chú ý nhất trong profile là mỗi bước chỉ chờ dữ liệu **5,68 ms**, còn phần chuyển dữ liệu và tính toán mất **127,29 ms**. Cả hai đều là trung vị. `aten::convolution_backward` chiếm 59,26% self CUDA time trong bảng profiler. Vì vậy mình ưu tiên xem phần tính toán và đồng bộ. Số 127,29 ms gộp cả truyền dữ liệu lẫn tính toán nên chưa biết riêng mỗi phần mất bao lâu.
 
 ## Các lượt thử
 
 ### `workers2_verified` · Hai worker DataLoader
 
-Mục tiêu là kiểm tra xem tiền xử lý ảnh nhẹ có hưởng lợi từ hai process hay không. Từ baseline, đặt `NUM_WORKERS=2` cho hai loader. Kết quả giảm train từ 148,01 xuống khoảng 108 ảnh/s và giảm throughput inference từ 341,92 xuống khoảng 87 ảnh/s. Cold start tăng đến khoảng 18,9 s. p95 phần chạy model giảm trong lần này, trong khi thời gian toàn vòng lặp lại tăng. Chi phí `spawn`, import thư viện và phân phối batch trên Windows là các nguyên nhân hợp lý vì profile baseline cho thấy thời gian chờ dữ liệu vốn thấp. Giữ lượt thử để thấy thêm worker không giúp throughput trong môi trường này. [Lượt hai worker](../../results/s1/bench_workers2_verified.json)
+Lượt này đổi `NUM_WORKERS` từ 0 lên 2 để xem hai loader có lấy ảnh nhanh hơn không. Train giảm từ 148 xuống 108 ảnh/s, inference giảm từ 342 xuống 87 ảnh/s và cold start tăng lên 18,9 s. p95 chạy model có giảm, nhưng tính cả vòng lặp thì tốc độ xử lý ảnh vẫn thấp hơn. Mình nghĩ `spawn`, import thư viện và chuyển batch giữa các process trên Windows có thể góp phần làm chậm. Profile baseline cũng cho thấy thời gian chờ dữ liệu vốn đã thấp. [Lượt hai worker](../../results/s1/bench_workers2_verified.json)
 
 ### `deferred_loss` · Đọc loss theo nhóm
 
-Quay lại cấu hình loader baseline, sau đó thay mỗi lần `loss.item()` bằng giữ scalar đã `detach()` trên thiết bị. Khi cần in log, chuyển một giá trị trung bình về CPU. Cuối epoch mới trả danh sách giá trị loss. Thử thay đổi này vì `.item()` buộc CPU chờ scalar trên GPU ở mỗi bước. Các bước tối ưu mô hình và kích thước batch giữ nguyên. [Lượt đọc loss theo nhóm](../../results/s1/bench_deferred_loss.json)
+Lượt này đưa số worker về 0 rồi đổi cách đọc loss. `loss.item()` ở mỗi bước làm CPU phải đợi một giá trị từ GPU. Code giữ scalar đã `detach()` trên GPU, chỉ lấy trung bình khi in log và gom giá trị cuối epoch. Batch và cách cập nhật model giữ như baseline. [Lượt đọc loss theo nhóm](../../results/s1/bench_deferred_loss.json)
 
 ### `infer_batch32` · Batch inference 32
 
-Từ `deferred_loss`, tăng `INFER_BATCH` từ 16 lên 32. Nút thắt cần thử là chi phí cố định mỗi lần gọi model và khả năng tận dụng GPU khi có thêm ảnh trong cùng batch. So cả throughput lẫn p95 vì batch lớn có thể làm một lời gọi lâu hơn. [Lượt batch 32](../../results/s1/bench_infer_batch32.json)
+Từ `deferred_loss`, lượt này chỉ tăng batch inference từ 16 lên 32. Mình muốn xem xử lý nhiều ảnh hơn mỗi lần gọi model có tăng throughput không. Một batch lớn cũng có thể chạy lâu hơn, nên mình xem cả p95 trước khi chọn. [Lượt batch 32](../../results/s1/bench_infer_batch32.json)
 
 ### `fused_conv_bn` · Gộp convolution và batch normalization khi inference
 
-Quay về baseline batch 16. Khi model ở chế độ eval, gộp tham số của mỗi cặp convolution và batch normalization thành một convolution để giảm số toán tử GPU riêng khi inference. Code train giữ như baseline. Harness so với model FP32 chưa gộp trên cùng bộ trọng số của lượt đo. [Lượt gộp convolution](../../results/s1/bench_fused_conv_bn.json)
+Lượt này quay về baseline với batch 16. Khi model ở chế độ `eval`, code gộp từng cặp convolution và batch normalization thành một convolution để GPU chạy ít toán tử hơn. Code train giữ như baseline. Lab so nhãn với model FP32 chưa gộp trên cùng bộ trọng số để kiểm tra dự đoán. [Lượt gộp convolution](../../results/s1/bench_fused_conv_bn.json)
 
 ## Bảng đo
 
@@ -34,9 +34,9 @@ Quay về baseline batch 16. Khi model ở chế độ eval, gộp tham số c�
 | `infer_batch32` | 81,22 | 366,97 | 281,88 | 0,370 | 100% | 1,881 |
 | `fused_conv_bn` | 117,22 | 523,23 | 21,70 | 0,366 | 100% | 1,846 |
 
-Gom đọc loss chưa cải thiện tốc độ train so với baseline trong lần đo này. Code train của `deferred_loss` và `infer_batch32` giống nhau, nhưng số đo train vẫn dao động. Các lượt trên đều vượt ngưỡng agreement 98% và có loss cuối dưới mốc tự kiểm `1,15 × 1,924 ≈ 2,213`. Batch inference 32 có throughput cao hơn baseline đồng thời tăng p95 lên khoảng 282 ms, vượt ngân sách p95 250 ms của dịch vụ S3.
+Gom đọc loss chưa làm train nhanh hơn baseline. `deferred_loss` và `infer_batch32` dùng cùng code train nhưng throughput train vẫn chênh nhau, nên mình xem đây là kết quả theo từng lượt đo. Cả năm lượt đều đạt agreement 100% và có loss cuối dưới mốc tự kiểm khoảng 2,213. Batch 32 đẩy throughput lên gần 367 ảnh/s, nhưng p95 riêng của model đã khoảng 282 ms. Mức này vượt cả ngân sách 250 ms cho một request ở S3.
 
-Export **`fused_conv_bn`** vì đạt throughput inference cao nhất trong các lượt đạt ngưỡng agreement và có p95 batch dưới 150 ms. Lượt này đạt 523,23 ảnh/s, tức 1,53× baseline. p95 giảm từ 79,25 xuống 21,70 ms. Cold start tăng từ 0,249 lên 0,366 s. Bước gộp diễn ra lúc chuẩn bị model, nhưng hai số cold start đến từ hai lượt riêng nên chưa tách được chi phí gộp khỏi dao động môi trường. p95 của lab đo ở cấp batch GPU. SLO S3 cần kiểm tra riêng ở cấp request. [S1 export](../../results/s1.json)
+Mình chọn **`fused_conv_bn`** vì đây là lượt có throughput cao nhất trong nhóm đạt agreement tối thiểu 98% và p95 batch dưới 150 ms. Kết quả là 523,23 ảnh/s, tức 1,53× baseline. p95 giảm từ 79,25 xuống 21,70 ms. Cold start tăng từ 0,249 lên 0,366 s. Bước gộp nằm trong lúc chuẩn bị model, nhưng hai lượt đo chưa đủ để kết luận toàn bộ chênh lệch đến từ bước này. SLO S3 vẫn cần kiểm tra lại bằng thời gian của cả request. [S1 export](../../results/s1.json)
 
 ## Dấu vết lượt thử cũ
 

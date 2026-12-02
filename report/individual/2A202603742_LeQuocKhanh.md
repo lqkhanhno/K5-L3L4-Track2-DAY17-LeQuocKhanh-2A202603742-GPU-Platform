@@ -3,7 +3,7 @@
 - Họ và tên **Lê Quốc Khánh**
 - MSSV **2A202603742**
 - Học phần **K5 · L3/L4 · Track 2 · Day17**
-- Repo cá nhân [GitHub fork](https://github.com/lqkhanhno/Fork-K5-L3L4-Track2-DAY17-LeQuocKhanh-2A202603742-GPU-Platform)
+- Repo cá nhân [GitHub fork](https://github.com/lqkhanhno/K5-L3L4-Track2-DAY17-LeQuocKhanh-2A202603742-GPU-Platform)
 
 ## CP1 · Môi trường
 
